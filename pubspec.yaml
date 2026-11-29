@@ -2,7 +2,7 @@ name: marker_widget
 description: >
   Render Flutter widgets into google_maps_flutter bitmaps, glyphs, markers,
   and ground overlays with caching and modern Flutter View APIs.
-version: 4.0.0
+version: 4.1.0
 
 homepage: https://github.com/omar-hanafy/marker_widget
 repository: https://github.com/omar-hanafy/marker_widget
@@ -29,6 +29,7 @@ dependencies:
   flutter:
     sdk: flutter
   google_maps_flutter: ^2.18.2
+  material_ui: ^1.6.0
 
 dev_dependencies:
   flutter_lints: ^6.0.0

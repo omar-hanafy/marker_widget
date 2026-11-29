@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:marker_widget/marker_widget.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,6 +51,8 @@ class _MarkerWidgetExamplePageState extends State<MarkerWidgetExamplePage> {
   static const String _advancedMapIdValue = String.fromEnvironment(
     'GOOGLE_MAPS_ADVANCED_MAP_ID',
   );
+
+  final MarkerIconRenderer _renderer = MarkerIconRenderer(useMaterialUi: true);
 
   _DemoMode _mode = _DemoMode.classicMarker;
   Set<Marker> _markers = <Marker>{};
@@ -144,6 +146,7 @@ class _MarkerWidgetExamplePageState extends State<MarkerWidgetExamplePage> {
                 avatar: avatar,
               ).toMarker(
                 context: context,
+                renderer: _renderer,
                 base: const Marker(
                   markerId: MarkerId('classic-marker'),
                   position: _markerPosition,
@@ -197,6 +200,7 @@ class _MarkerWidgetExamplePageState extends State<MarkerWidgetExamplePage> {
                 color: theme.colorScheme.primary,
               ).toAdvancedPinMarker(
                 context: context,
+                renderer: _renderer,
                 base: AdvancedMarker(
                   markerId: const MarkerId('advanced-pin'),
                   position: _markerPosition,
@@ -234,9 +238,10 @@ class _MarkerWidgetExamplePageState extends State<MarkerWidgetExamplePage> {
           });
         case _DemoMode.groundOverlay:
           final BytesMapBitmap bitmap =
-              await _GroundOverlayCard(label: 'Widget Ground Overlay')
+              await const _GroundOverlayCard(label: 'Widget Ground Overlay')
                   .toGroundOverlayBitmap(
                     context: context,
+                    renderer: _renderer,
                     renderOptions: MarkerRenderOptions(
                       logicalSize: const Size(180, 120),
                       cacheKey: MarkerCacheKey(

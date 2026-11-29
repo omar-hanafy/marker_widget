@@ -20,6 +20,10 @@
 /// The Google Maps types used by this package's API ([Marker],
 /// [BitmapDescriptor], [BytesMapBitmap], [GroundOverlay], ...) are
 /// re-exported, so markers can be built without a second import.
+///
+/// @docImport 'package:flutter/widgets.dart';
+/// @docImport 'package:google_maps_flutter/google_maps_flutter.dart';
+/// @docImport 'src/marker_widget.dart';
 library;
 
 export 'package:google_maps_flutter/google_maps_flutter.dart'

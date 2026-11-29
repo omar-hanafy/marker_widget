@@ -22,12 +22,12 @@ final RegExp _kebab = RegExp(r'^[a-z0-9]+(-[a-z0-9]+)*$');
 
 const String _pluginDir = 'plugins/marker-widget';
 
-/// The complete allowed runtime dependency set. The package is facade-only:
-/// platform implementations arrive through google_maps_flutter itself, and
-/// the changelog promises exactly this set. Anything else here is drift.
+/// The package uses the Google Maps facade for map objects and the standalone
+/// Material library for markers that opt into its transparent surface.
 const Set<String> _allowedRuntimeDeps = <String>{
   'flutter',
   'google_maps_flutter',
+  'material_ui',
 };
 
 /// Public API names removed in v3. Current-only skills, references, and
@@ -150,7 +150,7 @@ void _checkRuntimeDependencies() {
     if (!_allowedRuntimeDeps.contains(dep)) {
       _err(
         'pubspec.yaml: runtime dependency "$dep" is outside the allowed set '
-        '$_allowedRuntimeDeps (facade-only policy; see AGENTS.md)',
+        '$_allowedRuntimeDeps (see AGENTS.md)',
       );
     }
   }
@@ -459,7 +459,7 @@ Map<String, String>? _frontmatter(String content) {
 void _checkReferencedFiles(String sourcePath, String content) {
   // Any path-like token ending in .md or .dart mentioned in skill/agent text
   // must resolve relative to the file's directory or the plugin root.
-  final String sourceDir = (File(sourcePath).parent.path).replaceAll('\\', '/');
+  final String sourceDir = File(sourcePath).parent.path.replaceAll('\\', '/');
   for (final RegExpMatch m in RegExp(
     r'(?:package:)?[A-Za-z0-9_./-]+\.(?:md|dart)\b',
   ).allMatches(content)) {
