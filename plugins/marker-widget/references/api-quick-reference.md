@@ -6,6 +6,10 @@ package root; the whole implementation is that one file.
 
 ## Widget extension methods (all on `Widget`, all async)
 
+From 4.1, pass a reusable `MarkerIconRenderer(useMaterialUi: true)` for
+standalone Material markers. The shared renderer and the default constructor
+supply SDK Material, with or without a source context.
+
 | Method | Returns | Use when |
 |---|---|---|
 | `toBitmapDescriptor()` | `BitmapDescriptor` | You only need `Marker.icon` |
@@ -167,6 +171,7 @@ route advanced markers through `toAdvancedMarker`/`toAdvancedPinMarker`.
 MarkerIconRenderer({
   Size defaultLogicalSize = const Size(96, 96),
   bool enableCaching = true,
+  bool useMaterialUi = false,
   int maxCacheEntries = 64,
   int? maxCacheBytes = 50 * 1024 * 1024, // null disables byte-based eviction
   int? maxConcurrentRenders = 1,         // null disables the FIFO gate

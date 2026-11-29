@@ -13,6 +13,7 @@ dependencies:
   google_maps_flutter: ^2.18.2
   marker_widget:
     path: ../
+  material_ui: ^1.6.0
 
 dev_dependencies:
   flutter_lints: ^6.0.0

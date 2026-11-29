@@ -5,10 +5,14 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart'
     show FlutterExceptionHandler, defaultTargetPlatform, listEquals;
-import 'package:flutter/material.dart';
+// SDK Material supplies the ink controller and typography used by existing markers.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as sdk show Material, MaterialType;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/widgets.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:material_ui/material_ui.dart' show Material, MaterialType;
 
 bool _isPositiveFinite(double value) => value.isFinite && value > 0;
 
@@ -693,6 +697,10 @@ class MarkerIconRenderer {
 
   /// Creates a renderer that turns widgets into marker icons.
   ///
+  /// Set `useMaterialUi` to true for markers that expect the transparent
+  /// Material surface and default text style from `package:material_ui`.
+  /// The default, including [shared], uses Flutter SDK Material.
+  ///
   /// Throws [ArgumentError] when [defaultLogicalSize] is not positive and
   /// finite, [maxCacheEntries] is not positive, or [maxCacheBytes],
   /// [maxConcurrentRenders], [maxConcurrentImageLoads], [maxRasterPixels],
@@ -700,6 +708,7 @@ class MarkerIconRenderer {
   MarkerIconRenderer({
     this.defaultLogicalSize = const Size(96, 96),
     this.enableCaching = true,
+    this._useMaterialUi = false,
     this.maxCacheEntries = 64,
     this.maxCacheBytes = 50 * 1024 * 1024,
     this.maxConcurrentRenders = 1,
@@ -760,6 +769,8 @@ class MarkerIconRenderer {
     _renderGate = _FifoConcurrencyGate(maxConcurrentRenders);
     _imageLoadGate = _FifoConcurrencyGate(maxConcurrentImageLoads);
   }
+
+  final bool _useMaterialUi;
 
   /// The default marker size used when [render] is called without a logical
   /// size.
@@ -1276,18 +1287,15 @@ class MarkerIconRenderer {
         ? (Directionality.maybeOf(context) ?? TextDirection.ltr)
         : TextDirection.ltr;
 
-    Widget current;
+    Widget current = _useMaterialUi
+        ? Material(type: MaterialType.transparency, child: child)
+        : sdk.Material(type: sdk.MaterialType.transparency, child: child);
     if (context != null) {
-      current = InheritedTheme.captureAll(
-        context,
-        Material(type: MaterialType.transparency, child: child),
-      );
+      current = InheritedTheme.captureAll(context, current);
       current = DefaultAssetBundle(
         bundle: DefaultAssetBundle.of(context),
         child: current,
       );
-    } else {
-      current = Material(type: MaterialType.transparency, child: child);
     }
 
     // No Localizations widget is installed in the detached tree. Mounting one

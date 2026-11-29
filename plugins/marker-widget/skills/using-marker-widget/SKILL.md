@@ -22,7 +22,8 @@ output (use marker-widget:troubleshooting-marker-widget).
 ## Step 1: Inspect before writing code
 
 1. `pubspec.yaml` / lockfile: confirm `marker_widget` 4.x and `google_maps_flutter`
-   >= 2.18.2.
+   >= 2.18.2. With marker_widget 4.1+, pass a reusable `MarkerIconRenderer(useMaterialUi: true)`
+   for standalone Material markers. SDK Material is the default.
 2. Check SDK floors: Dart ^3.13.5, Flutter >= 3.47.7. If the project cannot meet
    them, marker_widget 4.x is not installable; say so instead of forcing constraints.
 3. Note target platforms (android/ios/web only; google_maps_flutter has no desktop

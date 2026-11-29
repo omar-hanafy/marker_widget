@@ -2,10 +2,14 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+// Exercise the SDK ink controller still used by existing consumers.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:marker_widget/marker_widget.dart';
+import 'package:material_ui/material_ui.dart' as modern;
 
 Uint8List _onePixelPng() => Uint8List.fromList([
   0x89,
@@ -251,6 +255,47 @@ class _ConfigurationKeyedImageProvider
     return OneFrameImageStreamCompleter(
       Future<ImageInfo>.value(ImageInfo(image: image.clone())),
     );
+  }
+}
+
+// Paint through the public Material controller using this marker's render box.
+// Ink itself looks up a GlobalKey in the live binding's BuildOwner.
+class _MaterialInkProbe extends LeafRenderObjectWidget {
+  const _MaterialInkProbe({required this.standalone, required this.onStyle});
+
+  final bool standalone;
+  final ValueChanged<TextStyle> onStyle;
+
+  @override
+  RenderProxyBox createRenderObject(BuildContext context) {
+    final box = _InkProbeBox();
+    final style = DefaultTextStyle.of(context).style;
+    onStyle(style);
+    final decoration = BoxDecoration(color: style.color);
+    box.disposeInk = standalone
+        ? modern.InkDecoration(
+            controller: modern.Material.of(context),
+            referenceBox: box,
+            decoration: decoration,
+            configuration: ImageConfiguration.empty,
+          ).dispose
+        : InkDecoration(
+            controller: Material.of(context),
+            referenceBox: box,
+            decoration: decoration,
+            configuration: ImageConfiguration.empty,
+          ).dispose;
+    return box;
+  }
+}
+
+class _InkProbeBox extends RenderProxyBox {
+  late final VoidCallback disposeInk;
+
+  @override
+  void dispose() {
+    disposeInk();
+    super.dispose();
   }
 }
 
@@ -1777,6 +1822,93 @@ void main() {
       expect(purpleIcon!.bytes, isNot(equals(tealIcon!.bytes)));
     });
 
+    for (final standalone in [false, true]) {
+      final family = standalone ? 'material_ui' : 'SDK';
+      testWidgets('renders $family Material ink and text from a mixed host', (
+        tester,
+      ) async {
+        const sdkStyle = TextStyle(color: Color(0xFF904030), fontSize: 23);
+        const standaloneStyle = TextStyle(
+          color: Color(0xFF304090),
+          fontSize: 31,
+        );
+        const source = SizedBox();
+        await tester.pumpWidget(
+          Theme(
+            data: ThemeData(textTheme: const TextTheme(bodyMedium: sdkStyle)),
+            child: modern.Theme(
+              data: modern.ThemeData(
+                textTheme: const modern.TextTheme(bodyMedium: standaloneStyle),
+              ),
+              child: source,
+            ),
+          ),
+        );
+        final sourceContext = tester.element(find.byWidget(source));
+        final renderer = standalone
+            ? MarkerIconRenderer(useMaterialUi: true)
+            : null;
+        late TextStyle captured;
+        final pixel = await tester.runAsync(() async {
+          final icon = await _MaterialInkProbe(
+            standalone: standalone,
+            onStyle: (style) => captured = style,
+          ).toMarkerIcon(context: sourceContext, renderer: renderer);
+          return _centerPixel(icon.bytes);
+        });
+        final expected = standalone ? standaloneStyle : sdkStyle;
+        expect(captured.fontSize, expected.fontSize);
+        expect(pixel, expected.color);
+      });
+
+      testWidgets('renders $family Material ink and text without context', (
+        tester,
+      ) async {
+        const source = SizedBox();
+        await tester.pumpWidget(
+          const Directionality(textDirection: TextDirection.ltr, child: source),
+        );
+        final context = tester.element(find.byWidget(source));
+        final expected = standalone
+            ? modern.Theme.of(context).textTheme.bodyMedium!
+            : Theme.of(context).textTheme.bodyMedium!;
+        late TextStyle captured;
+        final renderer = standalone
+            ? MarkerIconRenderer(useMaterialUi: true)
+            : null;
+        final pixel = await tester.runAsync(() async {
+          final icon = await _MaterialInkProbe(
+            standalone: standalone,
+            onStyle: (style) => captured = style,
+          ).toMarkerIcon(renderer: renderer);
+          return _centerPixel(icon.bytes);
+        });
+        expect(captured, expected);
+        expect(pixel, expected.color);
+      });
+    }
+
+    testWidgets(
+      'a marker can supply its own material_ui surface and text style',
+      (tester) async {
+        const style = TextStyle(color: Color(0xFF118844), fontSize: 18);
+        late TextStyle captured;
+        final pixel = await tester.runAsync(() async {
+          final icon = await modern.Material(
+            type: modern.MaterialType.transparency,
+            textStyle: style,
+            child: _MaterialInkProbe(
+              standalone: true,
+              onStyle: (value) => captured = value,
+            ),
+          ).toMarkerIcon();
+          return _centerPixel(icon.bytes);
+        });
+        expect(captured, style);
+        expect(pixel, style.color);
+      },
+    );
+
     testWidgets('captures directionality from the source context', (
       tester,
     ) async {
@@ -3156,7 +3288,7 @@ void main() {
       );
 
       expect(glyph, isA<BitmapGlyph>());
-      expect(((glyph!.bitmap as BytesMapBitmap).imagePixelRatio), 2.0);
+      expect((glyph!.bitmap as BytesMapBitmap).imagePixelRatio, 2.0);
     });
 
     testWidgets('toMarkerIcon works without context', (tester) async {
@@ -3256,21 +3388,23 @@ void main() {
       Object? error;
       final renderer = MarkerIconRenderer();
 
-      const SizedBox()
-          .toMapBitmap(
-            renderer: renderer,
-            renderOptions: MarkerRenderOptions(
-              logicalSize: const Size(8, 8),
-              pixelRatio: 1,
-              cacheKey: 'fail-fast-bitmap',
-              prepare: () async => prepareRan = true,
-            ),
-            bitmapOptions: const MapBitmapOptions(
-              bitmapScaling: MapBitmapScaling.none,
-              width: 24,
-            ),
-          )
-          .then<void>((_) {}, onError: (Object e) => error = e);
+      unawaited(
+        const SizedBox()
+            .toMapBitmap(
+              renderer: renderer,
+              renderOptions: MarkerRenderOptions(
+                logicalSize: const Size(8, 8),
+                pixelRatio: 1,
+                cacheKey: 'fail-fast-bitmap',
+                prepare: () async => prepareRan = true,
+              ),
+              bitmapOptions: const MapBitmapOptions(
+                bitmapScaling: MapBitmapScaling.none,
+                width: 24,
+              ),
+            )
+            .then<void>((_) {}, onError: (Object e) => error = e),
+      );
       await tester.pump();
 
       expect(prepareRan, isFalse);
@@ -3287,21 +3421,23 @@ void main() {
       Object? error;
       final renderer = MarkerIconRenderer();
 
-      const SizedBox()
-          .toMarker(
-            base: AdvancedMarker(
-              markerId: const MarkerId('fail-fast-advanced'),
-              position: const LatLng(1, 2),
-            ),
-            renderer: renderer,
-            renderOptions: MarkerRenderOptions(
-              logicalSize: const Size(8, 8),
-              pixelRatio: 1,
-              cacheKey: 'fail-fast-advanced',
-              prepare: () async => prepareRan = true,
-            ),
-          )
-          .then<void>((_) {}, onError: (Object e) => error = e);
+      unawaited(
+        const SizedBox()
+            .toMarker(
+              base: AdvancedMarker(
+                markerId: const MarkerId('fail-fast-advanced'),
+                position: const LatLng(1, 2),
+              ),
+              renderer: renderer,
+              renderOptions: MarkerRenderOptions(
+                logicalSize: const Size(8, 8),
+                pixelRatio: 1,
+                cacheKey: 'fail-fast-advanced',
+                prepare: () async => prepareRan = true,
+              ),
+            )
+            .then<void>((_) {}, onError: (Object e) => error = e),
+      );
       await tester.pump();
 
       expect(prepareRan, isFalse);
@@ -3317,20 +3453,22 @@ void main() {
       var prepareRan = false;
       Object? error;
 
-      const SizedBox()
-          .toPinConfig(
-            renderer: MarkerIconRenderer(),
-            renderOptions: MarkerRenderOptions(
-              logicalSize: const Size(8, 8),
-              pixelRatio: 1,
-              prepare: () async => prepareRan = true,
-            ),
-            bitmapOptions: const MapBitmapOptions(
-              bitmapScaling: MapBitmapScaling.none,
-              imagePixelRatio: 2,
-            ),
-          )
-          .then<void>((_) {}, onError: (Object e) => error = e);
+      unawaited(
+        const SizedBox()
+            .toPinConfig(
+              renderer: MarkerIconRenderer(),
+              renderOptions: MarkerRenderOptions(
+                logicalSize: const Size(8, 8),
+                pixelRatio: 1,
+                prepare: () async => prepareRan = true,
+              ),
+              bitmapOptions: const MapBitmapOptions(
+                bitmapScaling: MapBitmapScaling.none,
+                imagePixelRatio: 2,
+              ),
+            )
+            .then<void>((_) {}, onError: (Object e) => error = e),
+      );
       await tester.pump();
 
       expect(prepareRan, isFalse);
@@ -3344,21 +3482,23 @@ void main() {
       var prepareRan = false;
       Object? error;
 
-      const SizedBox()
-          .toAdvancedMarker(
-            base: AdvancedMarker(
-              markerId: const MarkerId('fail-fast-options'),
-              position: const LatLng(1, 2),
-            ),
-            renderer: MarkerIconRenderer(),
-            renderOptions: MarkerRenderOptions(
-              logicalSize: const Size(8, 8),
-              pixelRatio: 1,
-              prepare: () async => prepareRan = true,
-            ),
-            bitmapOptions: const MapBitmapOptions(width: double.nan),
-          )
-          .then<void>((_) {}, onError: (Object e) => error = e);
+      unawaited(
+        const SizedBox()
+            .toAdvancedMarker(
+              base: AdvancedMarker(
+                markerId: const MarkerId('fail-fast-options'),
+                position: const LatLng(1, 2),
+              ),
+              renderer: MarkerIconRenderer(),
+              renderOptions: MarkerRenderOptions(
+                logicalSize: const Size(8, 8),
+                pixelRatio: 1,
+                prepare: () async => prepareRan = true,
+              ),
+              bitmapOptions: const MapBitmapOptions(width: double.nan),
+            )
+            .then<void>((_) {}, onError: (Object e) => error = e),
+      );
       await tester.pump();
 
       expect(prepareRan, isFalse);

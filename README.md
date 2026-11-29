@@ -67,7 +67,8 @@ dependencies:
   flutter:
     sdk: flutter
   google_maps_flutter: ^2.18.2
-  marker_widget: ^4.0.0
+  marker_widget: ^4.1.0
+  material_ui: ^1.6.0
 ```
 
 Then run:
@@ -82,12 +83,19 @@ Requires Dart `^3.13.5` and Flutter `>=3.47.7`.
 
 ### Build a classic marker directly
 
+For markers built with standalone Material, reuse one renderer configured
+with `useMaterialUi: true`. It supplies a transparent `material_ui` Material
+and reads the standalone theme's default text style. The shared renderer uses
+Flutter SDK Material, including when rendering without a source context.
+
 ```dart
-import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:marker_widget/marker_widget.dart';
+import 'package:material_ui/material_ui.dart';
+
+final renderer = MarkerIconRenderer(useMaterialUi: true);
 
 final marker = await MyMarkerCard().toMarker(
+  renderer: renderer,
   context: context,
   base: const Marker(
     markerId: MarkerId('coffee-shop'),
@@ -118,6 +126,7 @@ both imports can coexist.
 
 ```dart
 final advancedMarker = await MyAvatarBadge().toAdvancedPinMarker(
+  renderer: renderer,
   context: context,
   base: AdvancedMarker(
     markerId: const MarkerId('driver'),
@@ -146,6 +155,7 @@ Advanced markers also need:
 
 ```dart
 final overlayBitmap = await MyOverlayCard().toGroundOverlayBitmap(
+  renderer: renderer,
   context: context,
   renderOptions: MarkerRenderOptions(
     logicalSize: Size(180, 120),
@@ -356,6 +366,9 @@ decorations, images declared as dependencies) render reliably. Not supported
 as marker content:
 
 - platform views and texture-backed widgets (maps, video players, web views)
+- widgets that look up their own elements through `GlobalKey.currentContext`,
+  including `Ink`. The detached tree uses a separate build owner. For a
+  static colored or decorated marker, use `ColoredBox` or `DecoratedBox`.
 - widgets that only settle in later frames or post-frame callbacks
 - live animation (the snapshot freezes the first frame), including animated
   GIF/WebP image providers
